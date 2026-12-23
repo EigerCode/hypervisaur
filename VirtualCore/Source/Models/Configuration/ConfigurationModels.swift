@@ -943,6 +943,35 @@ public extension VBNetworkDevice {
     static var bridgeInterfaces: [VBNetworkDeviceInterface] {
         VZBridgedNetworkInterface.networkInterfaces.map(VBNetworkDeviceInterface.init)
     }
+
+    /// Checks that a virtual machine can be bridged to the interface: ``automaticBridgeID``, or one of ``bridgeInterfaces``.
+    static func validateBridgeInterface(_ interfaceID: String) throws {
+        guard !VirtualBuddyManagedPreferences.bridgedNetworkingDisabled else {
+            throw Failure("Bridged networking is disabled by your organization.")
+        }
+        guard interfaceID != automaticBridgeID else { return }
+
+        let available = bridgeInterfaces
+        guard available.contains(where: { $0.id == interfaceID }) else {
+            let list = available.map { "\($0.id) (\($0.name))" }.joined(separator: ", ")
+            throw Failure("This Mac has no network interface “\(interfaceID)” to bridge to. Interfaces that can be bridged to: \(list.isEmpty ? "none" : list).")
+        }
+    }
+}
+
+public extension VBMacDevice {
+    /// Gives the virtual machine a single network device: NAT when `bridgeInterfaceID` is `nil`, otherwise bridged to that
+    /// interface of the Mac (or ``VBNetworkDevice/automaticBridgeID``). The device keeps its MAC address, so the guest keeps
+    /// the address its network gave it.
+    mutating func useNetwork(bridgeInterfaceID: String?) {
+        let macAddress = networkDevices.first?.macAddress ?? VZMACAddress.randomLocallyAdministered().string.uppercased()
+
+        if let bridgeInterfaceID {
+            networkDevices = [VBNetworkDevice(id: bridgeInterfaceID, name: bridgeInterfaceID, kind: .bridge, macAddress: macAddress)]
+        } else {
+            networkDevices = [VBNetworkDevice(macAddress: macAddress)]
+        }
+    }
 }
 
 // MARK: - Helpers
@@ -1047,14 +1076,26 @@ extension Int {
 
 extension UInt64 {
 
-    static let vb_suggestedMemorySize: UInt64 = {
-        let hostMemory = ProcessInfo.processInfo.physicalMemory
-        var memorySize = hostMemory / 2
+    /// The memory a new virtual machine gets unless the user chooses otherwise: a quarter of the Mac's memory, in whole
+    /// gigabytes, but at least 4 GB and at most 8 GB, and never more than half of the Mac's memory.
+    ///
+    /// Memory a guest has touched stays with the virtual machine until it stops, so a generous default takes it away from the
+    /// Mac for good; 8 GB is plenty for most guests, and users who need more can raise it. That gives 4 GB on Macs with up to
+    /// 16 GB, 6 GB with 24 GB, and 8 GB with 32 GB or more.
+    static let vb_suggestedMemorySize: UInt64 = suggestedMemorySize(forHostMemory: ProcessInfo.processInfo.physicalMemory)
+
+    static let vb_suggestedMemoryFloor: UInt64 = 4 * .storageGigabyte
+    static let vb_suggestedMemoryCeiling: UInt64 = 8 * .storageGigabyte
+
+    static func suggestedMemorySize(forHostMemory hostMemory: UInt64) -> UInt64 {
+        let quarter = (hostMemory / 4 / .storageGigabyte) * .storageGigabyte
+        var memorySize = Swift.min(Swift.max(quarter, vb_suggestedMemoryFloor), vb_suggestedMemoryCeiling)
+        memorySize = Swift.min(memorySize, hostMemory / 2)
         memorySize = Swift.max(memorySize, VZVirtualMachineConfiguration.minimumAllowedMemorySize)
         memorySize = Swift.min(memorySize, VZVirtualMachineConfiguration.maximumAllowedMemorySize)
 
         return memorySize
-    }()
+    }
 
 }
 
