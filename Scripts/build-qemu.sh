@@ -55,7 +55,7 @@ PACKAGES=(
     "proxy-libintl 0.5 https://github.com/frida/proxy-libintl/archive/refs/tags/0.5.tar.gz f7a1cbd7579baaf575c66f9d99fb6295e9b0684a28b095967cfda17857595303"
     "glib 2.90.2 https://download.gnome.org/sources/glib/2.90/glib-2.90.2.tar.xz edf473b4f5ee70a31d2410622ee605dc4a2c8c46dbc0ec53c9abbaf3960232fd"
     "pixman 0.46.4 https://cairographics.org/releases/pixman-0.46.4.tar.gz d09c44ebc3bd5bee7021c79f922fe8fb2fb57f7320f55e97ff9914d2346a591c"
-    "libslirp 4.9.8 https://gitlab.freedesktop.org/slirp/libslirp/-/archive/v4.9.8/libslirp-v4.9.8.tar.gz 8e6419aba575d9b35a188ae3c1f2c4ba5140469100823561122bd890e5b94bae"
+    "libslirp 4.9.8 https://snapshot.debian.org/archive/debian/20261206T024035Z/pool/main/libs/libslirp/libslirp_4.9.8.orig.tar.bz2 f801d68e0d296fea5df3bb450e5462f187d0a0c0ed9de9e49e4293007c012d2d"
     "dtc 1.8.1 https://mirrors.edge.kernel.org/pub/software/utils/dtc/dtc-1.8.1.tar.xz 23526015a6f1550e0541a53fe7acea1b5a11e3697cdf3a3bdc076abc38f6045d"
     "spice-protocol 0.14.5 https://www.spice-space.org/download/releases/spice-protocol-0.14.5.tar.xz baf58449f6e89d19f475899ad5fb9196fdc46c03cc53233f4e39cf2978f9cff7"
     "libusb 1.0.30 https://github.com/libusb/libusb/releases/download/v1.0.30/libusb-1.0.30.tar.bz2 fea36f34f9156400209595e300840767ab1a385ede1dc7ee893015aea9c6dbaf"
@@ -154,6 +154,7 @@ autotools_build() {
     ) > "$build.log" 2>&1 || { tail -40 "$build.log" >&2; exit 1 }
 }
 
+mkdir -p "$DOWNLOADS"
 for package in "${PACKAGES[@]}"; do
     fetch ${=package}
 done
