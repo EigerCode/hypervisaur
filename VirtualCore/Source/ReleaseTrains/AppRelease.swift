@@ -76,6 +76,9 @@ extension AppRelease: Decodable {
 }
 
 public extension AppRelease {
+    /// The bundle identifier of the app that the releases contain.
+    static let bundleIdentifier = "com.neiljohn.hypervisaur"
+
     static let releasesPageURL = URL(string: "https://github.com/Zesty0wl/hypervisaur/releases")!
 
     private static let latestReleaseURL = URL(string: "https://api.github.com/repos/Zesty0wl/hypervisaur/releases/latest")!
