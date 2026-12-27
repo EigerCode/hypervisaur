@@ -135,6 +135,8 @@ struct QEMULaunchConfiguration {
             "-smp", "\(hardware.cpuCount)",
             "-m", "\(hardware.memorySize / .storageMegabyte)M",
             "-rtc", "base=localtime",
+            /// Windows reports it as the computer's serial number. Without one, device management can't tell virtual machines apart.
+            "-smbios", "type=1,serial=\(Self.serialNumber(for: model))",
             /// Skips the firmware's countdown before it boots.
             "-boot", "menu=on,splash-time=0",
             "-drive", Self.firmwareCodeDriveOptions + toolchain.firmwareCodeURL.path.qemuOptionEscaped,
@@ -383,6 +385,11 @@ struct QEMULaunchConfiguration {
             "-audiodev", "coreaudio,id=audio0",
             "-device", "usb-audio,id=\(Self.soundDeviceID),bus=xhci.0,audiodev=audio0",
         ]
+    }
+
+    /// The computer's serial number, which comes from the virtual machine's identifier so that it's the same each time.
+    static func serialNumber(for model: VBVirtualMachine) -> String {
+        "VM" + model.uuid.uuidString.filter { $0 != "-" }.prefix(12)
     }
 
     /// NVMe serial numbers are limited to 20 characters.
