@@ -295,6 +295,7 @@ struct QEMULaunchConfigurationTests {
         let movedURL = vm.bundleURL.deletingLastPathComponent().appending(path: "Renamed, Moved.vbvm", directoryHint: .isDirectory)
         try FileManager.default.copyItem(at: vm.bundleURL, to: movedURL)
         var moved = try VBVirtualMachine(bundleURL: movedURL)
+        moved.uuid = vm.uuid
         moved.configuration = try PropertyListDecoder().decode(VBMacConfiguration.self, from: PropertyListEncoder().encode(vm.configuration))
 
         var restoring = makeConfiguration(for: moved)
