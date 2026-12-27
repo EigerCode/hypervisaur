@@ -270,7 +270,9 @@ public struct AppUpdateInstaller: Sendable {
               SecCodeCopySigningInformation(code, SecCSFlags(rawValue: kSecCSSigningInformation), &information) == errSecSuccess,
               let information = information as? [CFString: Any],
               let team = information[kSecCodeInfoTeamIdentifier] as? String,
-              let identifier = information[kSecCodeInfoIdentifier] as? String
+              let identifier = information[kSecCodeInfoIdentifier] as? String,
+              /// Releases on GitHub would replace a build for another team with an app that doesn't have its changes.
+              identifier == AppRelease.bundleIdentifier
         else { return nil }
 
         /// The certificates are Developer ID's intermediate certificate and Developer ID Application certificates.

@@ -79,7 +79,8 @@ final class SoftwareUpdateController: NSObject, ObservableObject {
     private var isChecking = false
 
     override init() {
-        defaults.register(defaults: [Keys.automaticallyChecks: true])
+        /// Builds for other teams don't get their updates from the releases, so they only check for them when asked to.
+        defaults.register(defaults: [Keys.automaticallyChecks: Bundle.main.bundleIdentifier == AppRelease.bundleIdentifier])
         automaticUpdatesEnabled = defaults.bool(forKey: Keys.automaticallyChecks)
         automaticInstallationEnabled = defaults.bool(forKey: Keys.automaticallyInstalls)
         super.init()

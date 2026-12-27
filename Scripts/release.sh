@@ -3,7 +3,11 @@
 # Builds a notarized installer package of Hypervisaur for distribution outside the Mac App Store, and an archive of the
 # source of the QEMU that comes with it, to publish alongside the package.
 #
-# Usage: Scripts/release.sh <output directory>
+# Usage: Scripts/release.sh [--internal] <output directory>
+#
+# --internal builds EigerCode's own version: signed by our team under our bundle identifier, and without the entitlements
+# that need a provisioning profile, so USB devices and bridged networking aren't available. HYPERVISAUR_PROFILE isn't
+# needed then.
 #
 # Requires Developer ID Application and Developer ID Installer certificates in the keychain, a Developer ID
 # provisioning profile for the app's bundle identifier named by HYPERVISAUR_PROFILE (the app uses the USB accessory
@@ -26,13 +30,20 @@
 
 set -euo pipefail
 
+INTERNAL=false
+if [[ "${1:-}" == --internal ]]; then
+    INTERNAL=true
+    shift
+fi
+
 if [[ $# -ne 1 ]]; then
-    echo "Usage: $0 <output directory>" >&2
+    echo "Usage: $0 [--internal] <output directory>" >&2
     exit 64
 fi
 
 NOTARY_KEYCHAIN_PROFILE="${NOTARY_KEYCHAIN_PROFILE:-}"
-required=(HYPERVISAUR_PROFILE)
+required=()
+$INTERNAL || required+=(HYPERVISAUR_PROFILE)
 [[ -n "$NOTARY_KEYCHAIN_PROFILE" ]] || required+=(ASC_KEY_PATH ASC_KEY_ID ASC_ISSUER_ID)
 for variable in "${required[@]}"; do
     if [[ -z "${(P)variable:-}" ]]; then
@@ -52,6 +63,17 @@ setting() {
 VERSION="$(setting MARKETING_VERSION Versions.xcconfig)"
 TEAM_ID="$(setting VB_DEVELOPMENT_TEAM Security.xcconfig)"
 BUNDLE_ID="$(setting VB_BUNDLE_ID_PREFIX Signing.xcconfig)hypervisaur"
+BUILD_SETTINGS=()
+
+if $INTERNAL; then
+    TEAM_ID=J538HP6KK5
+    BUNDLE_ID=ch.eigercode.hypervisaur
+    BUILD_SETTINGS=(
+        DEVELOPMENT_TEAM=$TEAM_ID VB_DEVELOPMENT_TEAM=$TEAM_ID VB_BUNDLE_ID_PREFIX=ch.eigercode.
+        CODE_SIGN_STYLE=Manual "CODE_SIGN_IDENTITY=Developer ID Application" PROVISIONING_PROFILE_SPECIFIER=
+        ENTITLEMENTS_DIR=Scripts/Internal
+    )
+fi
 
 ARCHIVE="$OUTPUT/Hypervisaur.xcarchive"
 EXPORT="$OUTPUT/export"
@@ -96,7 +118,7 @@ else
 fi
 
 xcodebuild -project "$ROOT/VirtualBuddy.xcodeproj" -scheme VirtualBuddy -configuration Release \
-    -destination "generic/platform=macOS" -archivePath "$ARCHIVE" archive
+    -destination "generic/platform=macOS" -archivePath "$ARCHIVE" "${BUILD_SETTINGS[@]}" archive
 
 EXPORT_OPTIONS="$OUTPUT/ExportOptions.plist"
 cat > "$EXPORT_OPTIONS" <<EOF
@@ -112,14 +134,10 @@ cat > "$EXPORT_OPTIONS" <<EOF
     <string>Developer ID Application</string>
     <key>teamID</key>
     <string>$TEAM_ID</string>
-    <key>provisioningProfiles</key>
-    <dict>
-        <key>$BUNDLE_ID</key>
-        <string>$HYPERVISAUR_PROFILE</string>
-    </dict>
 </dict>
 </plist>
 EOF
+$INTERNAL || plutil -insert provisioningProfiles -json "{\"$BUNDLE_ID\": \"$HYPERVISAUR_PROFILE\"}" "$EXPORT_OPTIONS"
 
 xcodebuild -exportArchive -archivePath "$ARCHIVE" -exportPath "$EXPORT" -exportOptionsPlist "$EXPORT_OPTIONS"
 
