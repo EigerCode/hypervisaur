@@ -30,6 +30,17 @@ struct QEMULaunchConfigurationTests {
         #expect(!arguments.contains { $0.contains("id=installer") })
     }
 
+    @Test func everyMachineHasItsOwnSerialNumber() throws {
+        let vm = try makeWindowsMachine()
+        try createBootDisk(for: vm)
+        let other = try makeWindowsMachine()
+
+        let serial = QEMULaunchConfiguration.serialNumber(for: vm)
+        #expect(serial.count == 14)
+        #expect(serial != QEMULaunchConfiguration.serialNumber(for: other))
+        #expect(try makeConfiguration(for: vm).arguments().contains("type=1,serial=\(serial)"))
+    }
+
     @Test func installerDiskIsAttachedOverNVMeAfterBootDisk() throws {
         let vm = try makeWindowsMachine()
         try createBootDisk(for: vm)
